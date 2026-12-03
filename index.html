@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three Card Tarot</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Alegreya:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* Layout: question on top, a velvet table with deck then three-card spread, readings under each card. Single committed look. */
+:root{color-scheme:dark;--cloth:#241638;--cloth2:#35204f;--bone:#efe4cc;--ink:#2b1c3f;--gold:#d3a94f;--text:#f1e9d8;--muted:#bfb0d3;
+--display:'IM Fell English SC',Georgia,serif;--body:'Alegreya',Georgia,serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0}
+body{background:radial-gradient(ellipse at 50% 30%,var(--cloth2),var(--cloth) 70%) var(--cloth);color:var(--text);font:17px/1.5 var(--body);min-height:100vh}
+main{max-width:860px;margin:auto;padding-block:40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));text-align:center}
+h1{font:400 clamp(2.2rem,7vw,3.4rem)/1.1 var(--display);color:var(--gold);margin:0 0 8px}
+p{margin:0}.sub{color:var(--muted)}
+form{display:flex;flex-wrap:wrap;gap:10px;margin:28px auto 0;max-width:600px}
+input{flex:1 1 260px;min-width:0;font:inherit;padding:12px 14px;background:#1a0f2a;color:var(--text);border:1px solid var(--gold);border-radius:4px}
+button{font:1.1rem var(--display);padding:12px 22px;background:var(--gold);color:var(--ink);border:0;border-radius:4px;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+input:focus-visible,button:focus-visible{outline:2px solid var(--bone);outline-offset:3px}
+#status{min-height:1.5em;margin:14px 0;font-style:italic;color:var(--muted);overflow-wrap:anywhere}
+.deck{position:relative;width:140px;height:230px;margin:20px auto}
+.back{position:absolute;inset:0;border-radius:10px;border:5px solid var(--bone);background:repeating-linear-gradient(45deg,transparent 0 9px,#d3a94f55 9px 10px),repeating-linear-gradient(-45deg,transparent 0 9px,#d3a94f55 9px 10px),#4a1f45;box-shadow:0 3px 8px #0007}
+.shuffling .back{animation:riffle .55s ease-in-out 4}
+.shuffling .back:nth-child(odd){--x:-85px;--r:-9deg}
+.shuffling .back:nth-child(even){--x:85px;--r:9deg}
+@keyframes riffle{50%{transform:translate(var(--x),-6px) rotate(var(--r))}}
+.spread{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.slot{min-width:0;animation:deal .5s ease-out backwards}
+@keyframes deal{from{opacity:0;transform:translateY(-30px)}}
+.pos{font:1.25rem var(--display);color:var(--gold);margin-bottom:10px}
+.card{width:min(100%,180px);aspect-ratio:3/5;margin:auto;position:relative;perspective:800px}
+.inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .8s}
+.card.open .inner{transform:rotateY(180deg)}
+.face,.inner .back{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face{transform:rotateY(180deg);background:var(--bone);color:var(--ink);border-radius:10px;padding:8px}
+.frame{height:100%;border:1.5px solid var(--ink);display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:8px 4px;font-family:var(--display);line-height:1.15}
+.rev .frame{transform:rotate(180deg)}
+.sigil{font-size:4.2rem;line-height:1;font-family:serif}
+.read{margin-top:14px}.read h2{font:400 1.35rem/1.2 var(--display);margin:0}
+.read .key{color:var(--muted);font-style:italic;margin-bottom:6px}
+#summary{margin:32px auto 0;max-width:60ch}
+.note{margin-top:36px;font-size:.9rem;color:var(--muted)}
+@media(max-width:600px){.spread{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.shuffling .back,.slot{animation:none}.inner{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Three Card Tarot</h1>
+<p class="sub">Hold your question in mind, write it down, and let the deck answer.</p>
+<form id="form">
+<input id="q" aria-label="Your question" placeholder="What should I know about my new job?" maxlength="200" autocomplete="off">
+<button id="go">Shuffle and draw</button>
+</form>
+<p id="status" aria-live="polite"></p>
+<div id="table"></div>
+<p id="summary" aria-live="polite"></p>
+<p class="note">Past, present and future, drawn from the 22 Major Arcana. For reflection and fun, not a substitute for professional advice.</p>
+</main>
+<script>
+// name, symbol, upright keyword, upright reading, reversed keyword, reversed reading
+const D=[
+["The Fool","☼","Beginnings","A fresh start asks for trust. Take the step before you have every answer.","Recklessness","Look before you leap. Something has not been thought through."],
+["The Magician","∞","Skill","You already have the tools you need. Act with focus.","Scattered effort","Talent is going unused, or someone's words outrun their actions."],
+["The High Priestess","☾","Intuition","Listen to what you quietly know. Not everything is visible yet.","Ignored instinct","Outside noise is drowning your inner voice."],
+["The Empress","♀","Abundance","Care and patience let things grow.","Depletion","You may be giving more than you replenish."],
+["The Emperor","♈︎","Structure","Set clear boundaries and a plan. Steadiness wins.","Rigidity","Control is being held too tightly, or discipline is missing."],
+["The Hierophant","♱","Tradition","Seek proven advice or a mentor.","Your own way","The usual rules may not fit you here."],
+["The Lovers","♡","Choice","A meaningful choice that should match your values.","Disharmony","Your actions and values are pulling apart."],
+["The Chariot","➶","Drive","Determination carries you forward. Keep both hands on the reins.","Lost direction","Effort without a clear aim. Pause and steer."],
+["Strength","♌︎","Courage","Gentle persistence does more than force.","Self-doubt","Confidence is low. Be as patient with yourself as with others."],
+["The Hermit","✧","Reflection","Step back and think. The answer comes in quiet.","Isolation","Solitude has gone on long enough. Reach out."],
+["Wheel of Fortune","☸︎","Turning point","Circumstances are shifting. Move with them.","Resistance","A delay or setback. This phase will also pass."],
+["Justice","⚖︎","Fairness","Truth and consequences are in balance. Decide honestly.","Imbalance","Something is unfair or unacknowledged."],
+["The Hanged Man","▽","New view","Wait, and look from another angle.","Stalling","A pause has become avoidance."],
+["Death","❦","Transformation","One chapter closes so another can open. This rarely means literal death.","Holding on","You are clinging to something that has run its course."],
+["Temperance","♒︎","Balance","Blend, adjust and take the middle path.","Excess","Something is out of proportion. Slow down."],
+["The Devil","♑︎","Attachment","Notice what has a hold on you.","Release","You are starting to break a limiting habit."],
+["The Tower","ϟ","Upheaval","A sudden change clears away what was unsound.","Averted crisis","Change is brewing. Face it early."],
+["The Star","✶","Hope","Healing and renewed faith. You are on a good path.","Discouragement","Hope feels dim but is not gone."],
+["The Moon","☽","Uncertainty","Things are unclear. Move carefully and check your fears.","Clarity","Confusion is lifting and the facts are showing."],
+["The Sun","☀︎","Joy","Warmth, success and openness. A bright sign.","Clouded joy","Good things are there but delayed or underrated."],
+["Judgement","♆","Awakening","A calling or reckoning. Answer it.","Hesitation","Self-criticism is keeping you from deciding."],
+["The World","◎","Completion","A cycle comes full circle. Enjoy the achievement.","Loose ends","Nearly there. One thing remains unfinished."]];
+const R=["0","I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX","XXI"];
+const $=id=>document.getElementById(id);
+const rand=n=>{const a=new Uint32Array(1),lim=4294967296-4294967296%n;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const deck=()=>'<div class="deck" id="deck">'+'<div class="back"></div>'.repeat(6)+'</div>';
+$("table").innerHTML=deck();
+$("form").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const q=$("q").value.trim();
+  if(!q){$("status").textContent="Write your question first, then draw.";$("q").focus();return}
+  $("go").disabled=true;$("summary").textContent="";
+  $("table").innerHTML=deck();$("status").textContent="Shuffling…";
+  $("deck").classList.add("shuffling");
+  await wait(2300);
+  const ids=[...D.keys()];
+  for(let i=ids.length-1;i>0;i--){const j=rand(i+1);[ids[i],ids[j]]=[ids[j],ids[i]]}
+  const draw=ids.slice(0,3).map(i=>({i,rev:rand(4)===0}));
+  const pos=["Past","Present","Future"];
+  $("status").textContent="You asked: “"+q+"”";
+  $("table").innerHTML='<div class="spread">'+draw.map(({i,rev},n)=>{const c=D[i];return `
+  <section class="slot" style="animation-delay:${n*.2}s"><p class="pos">${pos[n]}</p>
+  <div class="card ${rev?"rev":""}"><div class="inner"><div class="back"></div><div class="face"><div class="frame"><span>${R[i]}</span><span class="sigil" aria-hidden="true">${c[1]}</span><span>${c[0]}</span></div></div></div></div>
+  <div class="read" hidden><h2>${c[0]}${rev?", reversed":""}</h2><p class="key">${c[rev?4:2]}</p><p>${c[rev?5:3]}</p></div></section>`}).join("")+'</div>';
+  await wait(900);
+  for(const s of document.querySelectorAll(".slot")){s.querySelector(".card").classList.add("open");await wait(700);s.querySelector(".read").hidden=false}
+  const k=draw.map(({i,rev})=>D[i][rev?4:2].toLowerCase());
+  $("summary").textContent=`Taken together: your question grows out of ${k[0]}, now turns on ${k[1]}, and is heading toward ${k[2]}.`;
+  $("go").disabled=false;$("go").textContent="Draw again";
+});
+</script>
+</body>
+</html>
